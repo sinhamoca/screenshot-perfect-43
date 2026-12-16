@@ -51,6 +51,7 @@ export type Message = {
   quoted?: { id: string; text?: string; type: MessageType; fromMe: boolean; senderName?: string };
   clientId?: string;
 };
+export type Sticker = { id: string; url: string };
 export type Filter = "all" | "unread" | "pinned" | "pending" | "groups" | "archived";
 export type SocketEvent =
   | { type: "message.new"; message: Message; chat: Chat }

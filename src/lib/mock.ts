@@ -1,5 +1,14 @@
-import type { Chat, Message, Filter, CopilotMessage, CopilotAction } from "./types";
+import type { Chat, Message, Filter, CopilotMessage, CopilotAction, Sticker } from "./types";
 import room from "../assets/sala.asset.json";
+
+const demoSticker = (emoji: string, index: number): Sticker => {
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="160" height="160" viewBox="0 0 160 160"><text x="80" y="82" font-size="106" text-anchor="middle" dominant-baseline="central">${emoji}</text></svg>`;
+  return {
+    id: `demo-sticker-${index}`,
+    url: `data:image/svg+xml;charset=UTF-8,${encodeURIComponent(svg)}`,
+  };
+};
+const demoStickers = ["😊", "😂", "👍", "🎉", "❤️", "🙏", "🔥", "🥳"].map(demoSticker);
 export const USE_MOCK = import.meta.env["VITE_USE_MOCK"] !== "false";
 const names = [
   "Marina Costa",
@@ -37,6 +46,8 @@ const previews = [
 ];
 let chats: Chat[] = [];
 let messages: Record<string, Message[]> = {};
+let recentStickers: Sticker[] = [...demoStickers];
+let favoriteStickers: Sticker[] = [];
 let ready = false;
 export function initializeMock() {
   if (ready) return;
@@ -160,6 +171,8 @@ export function initializeMock() {
       const data = JSON.parse(saved);
       chats = data.chats;
       messages = data.messages;
+      recentStickers = Array.isArray(data.stickers) ? data.stickers : [...demoStickers];
+      favoriteStickers = Array.isArray(data.favorites) ? data.favorites : [];
     }
   } catch {
     /* Storage can be unavailable. */
@@ -167,7 +180,10 @@ export function initializeMock() {
 }
 export function saveMock() {
   try {
-    localStorage.setItem("copiloto-demo-v1", JSON.stringify({ chats, messages }));
+    localStorage.setItem(
+      "copiloto-demo-v1",
+      JSON.stringify({ chats, messages, stickers: recentStickers, favorites: favoriteStickers }),
+    );
   } catch {
     /* Continue in memory. */
   }
@@ -202,7 +218,55 @@ export function selectChats(items: Chat[], filter: Filter = "all", q = "") {
         (b.lastMessage?.timestamp ?? "").localeCompare(a.lastMessage?.timestamp ?? ""),
     );
 }
+function rememberSticker(url: string) {
+  const existing = recentStickers.find((sticker) => sticker.url === url);
+  recentStickers = [
+    existing ?? { id: crypto.randomUUID(), url },
+    ...recentStickers.filter((sticker) => sticker.url !== url),
+  ];
+}
+
 export const mock = {
+  stickers: async () => {
+    initializeMock();
+    return recentStickers.map((sticker) => ({ ...sticker }));
+  },
+  favoriteStickers: async () => {
+    initializeMock();
+    return favoriteStickers.map((sticker) => ({ ...sticker }));
+  },
+  saveFavorite: async (messageId: string) => {
+    initializeMock();
+    const message = Object.values(messages)
+      .flat()
+      .find((item) => item.id === messageId);
+    if (!message || message.type !== "sticker" || !message.mediaUrl) {
+      throw Object.assign(new Error("Figurinha antiga indisponível."), { status: 410 });
+    }
+    const existing = favoriteStickers.find((sticker) => sticker.url === message.mediaUrl);
+    if (existing) return { ...existing };
+    const recent = recentStickers.find((sticker) => sticker.url === message.mediaUrl);
+    const favorite = { id: recent?.id ?? crypto.randomUUID(), url: message.mediaUrl };
+    favoriteStickers = [favorite, ...favoriteStickers];
+    saveMock();
+    return { ...favorite };
+  },
+  removeFavorite: async (id: string) => {
+    initializeMock();
+    favoriteStickers = favoriteStickers.filter((sticker) => sticker.id !== id);
+    saveMock();
+  },
+  sendSticker: async (id: string, stickerId: string, clientId: string, quoted?: Message) => {
+    initializeMock();
+    const sticker = [...favoriteStickers, ...recentStickers].find((item) => item.id === stickerId);
+    if (!sticker) throw new Error("Figurinha de demonstração não encontrada.");
+    return mock.send(id, {
+      type: "sticker",
+      mediaUrl: sticker.url,
+      clientId,
+      ...(quoted ? { quoted } : {}),
+    });
+  },
   chats: async () => {
     initializeMock();
     return [...chats];
@@ -231,10 +295,14 @@ export const mock = {
       ...input,
     };
     messages[id] = [...(messages[id] ?? []), m];
+    if (m.type === "sticker" && m.mediaUrl) rememberSticker(m.mediaUrl);
     const chat = chats.find((c) => c.id === id);
     if (chat)
       chat.lastMessage = {
-        preview: m.text || (m.type === "audio" ? "Áudio" : m.fileName || "Foto"),
+        preview:
+          m.type === "sticker"
+            ? "Figurinha"
+            : m.text || (m.type === "audio" ? "Áudio" : m.fileName || "Foto"),
         type: m.type,
         fromMe: true,
         timestamp: m.timestamp,

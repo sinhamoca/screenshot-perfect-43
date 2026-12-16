@@ -19,6 +19,7 @@ import {
   Paperclip,
   Mic,
   Smile,
+  Sticker as StickerIcon,
   X,
   FileText,
   Download,
@@ -46,10 +47,11 @@ import {
 import { api } from "@/lib/api";
 import { USE_MOCK, preference, selectChats } from "@/lib/mock";
 import { CopilotPanel } from "./copilot-panel";
+import { StickerPicker } from "./sticker-picker";
 import { updateCopilotAction } from "@/lib/copilot";
 import type { CopilotMessage } from "@/lib/types";
 import { connectSocket } from "@/lib/socket";
-import type { Chat, Message, Filter, SocketEvent } from "@/lib/types";
+import type { Chat, Message, Filter, SocketEvent, Sticker } from "@/lib/types";
 import {
   DropdownMenu,
   DropdownMenuTrigger,
@@ -123,6 +125,10 @@ function preview(chat: Chat) {
       ) : m?.type === "image" ? (
         <>
           <ImageIcon size={14} /> Foto
+        </>
+      ) : m?.type === "sticker" ? (
+        <>
+          <StickerIcon size={14} /> Figurinha
         </>
       ) : m?.type === "document" ? (
         <>
@@ -222,6 +228,7 @@ export function Inbox() {
   const [simulation, setSimulation] = useState(false);
   const [sound, setSound] = useState(true);
   const [detail, setDetail] = useState(false);
+  const [stickerMenu, setStickerMenu] = useState<string | null>(null);
   const [mediaView, setMediaView] = useState<string | null>(null);
   const [zoom, setZoom] = useState(1);
   const [desktop, setDesktop] = useState(false);
@@ -248,6 +255,7 @@ export function Inbox() {
   const recorder = useRef<MediaRecorder | null>(null);
   const recordingStart = useRef(0);
   const cancelled = useRef(false);
+  const stickerHold = useRef<number | null>(null);
   const gesture = useRef(0);
   const end = useRef<HTMLDivElement>(null);
   const scroll = useRef<HTMLDivElement>(null);
@@ -377,6 +385,7 @@ export function Inbox() {
   useEffect(
     () => () => {
       recorder.current?.stream.getTracks().forEach((t) => t.stop());
+      if (stickerHold.current !== null) window.clearTimeout(stickerHold.current);
     },
     [],
   );
@@ -401,9 +410,13 @@ export function Inbox() {
       old?.map((x) => (x.id === c.id ? { ...x, unreadCount: 0 } : x)),
     );
   };
-  const send = async (file?: File, kind?: "image" | "document" | "audio") => {
-    if (!chat || (!file && !draft.trim())) return;
-    const text = draft.trim();
+  const send = async (
+    file?: File,
+    kind?: "image" | "document" | "audio" | "sticker",
+    sticker?: Sticker,
+  ) => {
+    if (!chat || (!file && !sticker && !draft.trim())) return;
+    const text = kind === "sticker" ? "" : draft.trim();
     const clientId = crypto.randomUUID();
     const quote = quoted;
     const optimistic: Message = {
@@ -417,7 +430,9 @@ export function Inbox() {
       status: "pending",
       ...(file
         ? { mediaUrl: URL.createObjectURL(file), fileName: file.name, fileSize: file.size }
-        : {}),
+        : sticker
+          ? { mediaUrl: sticker.url }
+          : {}),
       ...(quote
         ? {
             quoted: {
@@ -430,13 +445,15 @@ export function Inbox() {
         : {}),
     };
     qc.setQueryData<Message[]>(["messages", chat.id], (old) => [...(old ?? []), optimistic]);
-    setDraft("");
+    if (kind !== "sticker") setDraft("");
     setQuoted(undefined);
     setAttachment(null);
     try {
-      const m = file
-        ? await api.media(chat.id, file, kind ?? "document", text, clientId, quote)
-        : await api.send(chat.id, text, clientId, quote);
+      const m = sticker
+        ? await api.sendSticker(chat.id, sticker.id, clientId, quote)
+        : file
+          ? await api.media(chat.id, file, kind ?? "document", text, clientId, quote)
+          : await api.send(chat.id, text, clientId, quote);
       qc.setQueryData<Message[]>(["messages", chat.id], (old) =>
         old?.map((x) => (x.clientId === clientId ? m : x)),
       );
@@ -446,7 +463,7 @@ export function Inbox() {
             ? {
                 ...c,
                 lastMessage: {
-                  preview: m.text || m.fileName || "Áudio",
+                  preview: m.type === "sticker" ? "Figurinha" : m.text || m.fileName || "Áudio",
                   type: m.type,
                   fromMe: true,
                   timestamp: m.timestamp,
@@ -461,6 +478,24 @@ export function Inbox() {
         old?.map((x) => (x.clientId === clientId ? { ...x, status: "failed" } : x)),
       );
       toast.error("Falha no envio. Toque na mensagem para tentar novamente.");
+    }
+  };
+  const saveFavorite = async (message: Message) => {
+    try {
+      const favorite = await api.saveFavorite(message.id);
+      qc.setQueryData<Sticker[]>(["stickers", "favorites"], (old) => [
+        favorite,
+        ...(old ?? []).filter((sticker) => sticker.id !== favorite.id),
+      ]);
+      toast.success("Figurinha salva");
+    } catch (error) {
+      const status =
+        typeof error === "object" && error !== null && "status" in error ? error.status : null;
+      toast.error(
+        status === 410
+          ? "Essa figurinha é antiga e não está mais disponível no WhatsApp."
+          : "Não foi possível salvar a figurinha.",
+      );
     }
   };
   const startRecording = async (e: React.PointerEvent<HTMLButtonElement>) => {
@@ -1017,14 +1052,33 @@ export function Inbox() {
                         className={`message-row ${m.fromMe ? "from-me" : "from-them"}`}
                         onTouchStart={(e) => {
                           gesture.current = e.touches[0]?.clientX ?? 0;
+                          if (stickerHold.current !== null)
+                            window.clearTimeout(stickerHold.current);
+                          if (m.type === "sticker")
+                            stickerHold.current = window.setTimeout(
+                              () => setStickerMenu(m.id),
+                              500,
+                            );
+                        }}
+                        onTouchMove={() => {
+                          if (stickerHold.current !== null)
+                            window.clearTimeout(stickerHold.current);
                         }}
                         onTouchEnd={(e) => {
+                          if (stickerHold.current !== null)
+                            window.clearTimeout(stickerHold.current);
                           if ((e.changedTouches[0]?.clientX ?? 0) - gesture.current > 70)
                             setQuoted(m);
                         }}
                       >
                         <div
                           className={`message-bubble ${m.type === "image" ? "image-bubble" : ""} ${m.type === "sticker" ? "sticker-bubble" : ""}`}
+                          onContextMenu={(e) => {
+                            if (m.type === "sticker") {
+                              e.preventDefault();
+                              setStickerMenu(m.id);
+                            }
+                          }}
                           onClick={() => {
                             if (m.status === "failed")
                               void api
@@ -1135,6 +1189,9 @@ export function Inbox() {
                           <div className="message-meta">
                             <time>{format(date, "HH:mm")}</time>
                             {m.fromMe && <Status status={m.status} />}
+                            {m.status === "failed" && (
+                              <span className="retry-label">Toque para reenviar</span>
+                            )}
                           </div>
                         </div>
                         <button
@@ -1144,6 +1201,27 @@ export function Inbox() {
                         >
                           <Reply size={17} />
                         </button>
+                        {m.type === "sticker" && (
+                          <DropdownMenu
+                            open={stickerMenu === m.id}
+                            onOpenChange={(open) => setStickerMenu(open ? m.id : null)}
+                          >
+                            <DropdownMenuTrigger asChild>
+                              <button
+                                className="reply-button sticker-message-menu"
+                                aria-label={`Opções da figurinha ${i + 1}`}
+                              >
+                                <MoreHorizontal size={17} />
+                              </button>
+                            </DropdownMenuTrigger>
+                            <DropdownMenuContent side="top" align="end">
+                              <DropdownMenuItem onSelect={() => void saveFavorite(m)}>
+                                <span aria-hidden="true">⭐</span>
+                                Salvar figurinha
+                              </DropdownMenuItem>
+                            </DropdownMenuContent>
+                          </DropdownMenu>
+                        )}
                       </div>
                     </Fragment>
                   );
@@ -1265,6 +1343,12 @@ export function Inbox() {
                       ))}
                     </DropdownMenuContent>
                   </DropdownMenu>
+                  <StickerPicker
+                    desktop={desktop}
+                    chatId={chat.id}
+                    onSend={(sticker) => void send(undefined, "sticker", sticker)}
+                    onCreate={(file) => void send(file, "sticker")}
+                  />
                   <button
                     className="icon-button microphone"
                     aria-label="Segure para gravar áudio"

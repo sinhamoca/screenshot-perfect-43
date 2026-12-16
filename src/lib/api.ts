@@ -1,5 +1,5 @@
 import { mock, USE_MOCK, copilotMock } from "./mock";
-import type { Chat, Message, SessionStatus, CopilotMessage, CopilotAction } from "./types";
+import type { Chat, Message, SessionStatus, CopilotMessage, CopilotAction, Sticker } from "./types";
 export const API_URL = import.meta.env["VITE_API_URL"] || "";
 export class ApiError extends Error {
   constructor(public status: number) {
@@ -125,10 +125,31 @@ export const api = {
           method: "POST",
           body: JSON.stringify({ text, clientId, ...(quoted ? { quotedId: quoted.id } : {}) }),
         }),
+  stickers: () => (USE_MOCK ? mock.stickers() : request<Sticker[]>("/api/stickers")),
+  favoriteStickers: () =>
+    USE_MOCK ? mock.favoriteStickers() : request<Sticker[]>("/api/stickers/favorites"),
+  saveFavorite: (messageId: string) =>
+    USE_MOCK
+      ? mock.saveFavorite(messageId)
+      : request<Sticker>("/api/stickers/favorites", {
+          method: "POST",
+          body: JSON.stringify({ messageId }),
+        }),
+  removeFavorite: (id: string) =>
+    USE_MOCK
+      ? mock.removeFavorite(id)
+      : request<void>(`/api/stickers/favorites/${encodeURIComponent(id)}`, { method: "DELETE" }),
+  sendSticker: (id: string, stickerId: string, clientId: string, quoted?: Message) =>
+    USE_MOCK
+      ? mock.sendSticker(id, stickerId, clientId, quoted)
+      : request<Message>(`${chatPath(id)}/sticker`, {
+          method: "POST",
+          body: JSON.stringify({ stickerId, clientId, ...(quoted ? { quotedId: quoted.id } : {}) }),
+        }),
   media: async (
     id: string,
     file: File,
-    kind: "image" | "document" | "audio",
+    kind: "image" | "document" | "audio" | "sticker",
     caption: string,
     clientId: string,
     quoted?: Message,

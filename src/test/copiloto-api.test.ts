@@ -80,4 +80,63 @@ describe("Contrato REST do backend externo", () => {
     await expect(api.login("qualquer-senha")).rejects.toThrow("desativado");
     expect(fetchMock).not.toHaveBeenCalled();
   });
+  it("usa os contratos de recentes, favoritas, envio e criação de figurinhas", async () => {
+    vi.stubEnv("VITE_USE_MOCK", "false");
+    vi.stubEnv("VITE_API_URL", "https://backend.example");
+    const fetchMock = vi
+      .fn()
+      .mockImplementation(() => Promise.resolve(new Response("{}", { status: 200 })));
+    vi.stubGlobal("fetch", fetchMock);
+    const { api } = await import("@/lib/api");
+    await api.stickers();
+    expect(fetchMock).toHaveBeenLastCalledWith(
+      "https://backend.example/api/stickers",
+      expect.objectContaining({ credentials: "include" }),
+    );
+    await api.favoriteStickers();
+    expect(fetchMock).toHaveBeenLastCalledWith(
+      "https://backend.example/api/stickers/favorites",
+      expect.objectContaining({ credentials: "include" }),
+    );
+    await api.saveFavorite("message@1");
+    expect(fetchMock).toHaveBeenLastCalledWith(
+      "https://backend.example/api/stickers/favorites",
+      expect.objectContaining({
+        method: "POST",
+        body: JSON.stringify({ messageId: "message@1" }),
+      }),
+    );
+    await api.removeFavorite("favorite@1");
+    expect(fetchMock).toHaveBeenLastCalledWith(
+      "https://backend.example/api/stickers/favorites/favorite%401",
+      expect.objectContaining({ method: "DELETE", credentials: "include" }),
+    );
+    await api.sendSticker("chat@1", "favorite@1", "client@1", {
+      id: "quoted@1",
+    } as never);
+    expect(fetchMock).toHaveBeenLastCalledWith(
+      "https://backend.example/api/chats/chat%401/sticker",
+      expect.objectContaining({
+        method: "POST",
+        body: JSON.stringify({
+          stickerId: "favorite@1",
+          clientId: "client@1",
+          quotedId: "quoted@1",
+        }),
+      }),
+    );
+    await api.media(
+      "chat@1",
+      new File(["foto"], "foto.png", { type: "image/png" }),
+      "sticker",
+      "",
+      "client@2",
+    );
+    const [url, options] = fetchMock.mock.lastCall!;
+    expect(url).toBe("https://backend.example/api/chats/chat%401/media");
+    expect(options.method).toBe("POST");
+    expect(options.body.get("kind")).toBe("sticker");
+    expect(options.body.get("clientId")).toBe("client@2");
+    expect(options.body.get("file")).toBeInstanceOf(File);
+  });
 });
