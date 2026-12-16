@@ -1,23 +1,34 @@
-import { createFileRoute } from "@tanstack/react-router";
-
-// The home route ships no og:image, so serve-time hosting can inject the
-// project's social preview (explicit og:image or latest screenshot).
+import { ClientOnly, createFileRoute } from "@tanstack/react-router";
+import { Suspense } from "react";
+import { z } from "zod";
+import { Inbox } from "@/components/copiloto/inbox";
+import { Toaster } from "@/components/ui/sonner";
 export const Route = createFileRoute("/")({
+  validateSearch: z.object({
+    tab: z.string().optional(),
+    filter: z.string().optional(),
+    q: z.string().optional(),
+    chat: z.string().optional(),
+  }),
+  head: () => ({
+    meta: [
+      { title: "Copiloto Zap — Seu espaço de conversa" },
+      { name: "description", content: "Seu inbox pessoal. Menos ruído, mais conversa." },
+      { property: "og:title", content: "Copiloto Zap" },
+      { property: "og:description", content: "Seu inbox pessoal. Menos ruído, mais conversa." },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary_large_image" },
+    ],
+  }),
   component: Index,
 });
-
-// IMPORTANT: Replace this placeholder. See ./README.md for routing conventions.
 function Index() {
   return (
-    <div
-      className="flex min-h-screen items-center justify-center"
-      style={{ backgroundColor: "#fcfbf8" }}
-    >
-      <img
-        data-lovable-blank-page-placeholder="REMOVE_THIS"
-        src="https://cdn.gpteng.co/blank-app-v1.svg"
-        alt="Your app will live here!"
-      />
-    </div>
+    <ClientOnly fallback={<div className="app-loading">Preparando seu espaço de conversa…</div>}>
+      <Suspense fallback={<div className="app-loading">Carregando conversas…</div>}>
+        <Inbox />
+        <Toaster position="top-center" containerAriaLabel="Notificações" />
+      </Suspense>
+    </ClientOnly>
   );
 }

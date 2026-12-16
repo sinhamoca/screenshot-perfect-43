@@ -28,3 +28,9 @@ use the editor.
   own key and store it in Secrets.
 - **Secrets.** Lovable manages them. Do not put secret values in the repo.
 <!-- LOVABLE:END -->
+
+## Copiloto Zap architecture
+- Keep the existing TanStack Start router with React Query; it is the supported application stack.
+- All external REST calls live in src/lib/api.ts and WebSocket calls in src/lib/socket.ts, to preserve the owner's existing backend contract.
+- Store demonstration data and browser preferences through src/lib/mock.ts only; never provision a backend for this frontend-only product.
+- Use manifest-only installability without a service worker because offline operation was not requested.
