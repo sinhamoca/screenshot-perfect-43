@@ -45,6 +45,9 @@ import {
 } from "lucide-react";
 import { api } from "@/lib/api";
 import { USE_MOCK, preference, selectChats } from "@/lib/mock";
+import { CopilotPanel } from "./copilot-panel";
+import { updateCopilotAction } from "@/lib/copilot";
+import type { CopilotMessage } from "@/lib/types";
 import { connectSocket } from "@/lib/socket";
 import type { Chat, Message, Filter, SocketEvent } from "@/lib/types";
 import {
@@ -59,7 +62,6 @@ const route = getRouteApi("/");
 const tabs = [
   { id: "conversations", name: "Conversas", icon: MessageCircle },
   { id: "pending", name: "Pendentes", icon: Clock3 },
-  { id: "copilot", name: "Copiloto", icon: Sparkles },
   { id: "settings", name: "Ajustes", icon: Settings },
 ];
 const filters: { id: Filter; name: string }[] = [
@@ -222,7 +224,16 @@ export function Inbox() {
   const [detail, setDetail] = useState(false);
   const [mediaView, setMediaView] = useState<string | null>(null);
   const [zoom, setZoom] = useState(1);
+  const [desktop, setDesktop] = useState(false);
+  useEffect(() => {
+    const media = window.matchMedia("(min-width: 1024px)");
+    const change = () => setDesktop(media.matches);
+    change();
+    media.addEventListener("change", change);
+    return () => media.removeEventListener("change", change);
+  }, []);
   const [draft, setDraft] = useState("");
+  const copilotDraft = useRef<{ chatId: string; text: string } | null>(null);
   const [quoted, setQuoted] = useState<Message | undefined>();
   const [attachment, setAttachment] = useState<File | null>(null);
   const [attachmentUrl, setAttachmentUrl] = useState("");
@@ -292,7 +303,8 @@ export function Inbox() {
   useEffect(() => {
     if (!chat || !authReady) return;
     setQuoted(undefined);
-    setDraft("");
+    setDraft(copilotDraft.current?.chatId === chat.id ? copilotDraft.current.text : "");
+    copilotDraft.current = null;
     setHistoryEnd(false);
     void api
       .read(chat.id)
@@ -313,6 +325,12 @@ export function Inbox() {
   useEffect(() => {
     if (!authReady) return;
     return connectSocket((event: SocketEvent) => {
+      if (event.type === "copilot.action") {
+        qc.setQueriesData<CopilotMessage[]>({ queryKey: ["copilot"] }, (old) =>
+          updateCopilotAction(old, event.action),
+        );
+        return;
+      }
       if (event.type === "session.status") {
         qc.setQueryData(["session"], event.status);
         return;
@@ -603,13 +621,25 @@ export function Inbox() {
           <p>Aguardando QR Code…</p>
         )}
         <p>A conexão será reconhecida automaticamente.</p>
+        <CopilotPanel onUse={() => {}} />
       </div>
     );
   return (
     <div
-      className={`app-shell ${mobileOpen && tab !== "settings" && tab !== "copilot" ? "conversation-open" : ""}`}
+      className={`app-shell ${mobileOpen && tab !== "settings" ? "conversation-open" : ""}`}
       data-testid="inbox-ready"
     >
+      <CopilotPanel
+        {...(tab !== "settings" && (desktop || mobileOpen) && chat ? { chat } : {})}
+        onUse={(text, chatId) => {
+          copilotDraft.current = { chatId, text };
+          setActiveId(chatId);
+          setMobileOpen(true);
+          updateSearch({ tab: "conversations", chat: chatId });
+          setDraft(text);
+          toast.info("Texto no campo de digitar. Revise antes de enviar.");
+        }}
+      />
       <aside className="navigation-rail">
         <Brand small />
         <nav>
@@ -882,35 +912,6 @@ export function Inbox() {
               {USE_MOCK ? "Ver tela de login" : "Sair"}
             </button>
           </section>
-        ) : tab === "copilot" ? (
-          <div className="copilot-page">
-            <div className="copilot-orbit">
-              <Sparkles size={42} />
-            </div>
-            <span className="eyebrow">SEU PRÓXIMO SUPERPODER</span>
-            <h1>
-              Uma ajuda extra.
-              <br />
-              No momento certo.
-            </h1>
-            <p>
-              Seu Copiloto está chegando para deixar
-              <br />
-              as conversas ainda mais leves.
-            </p>
-            <span className="coming-soon">Em breve</span>
-            <div className="feature-hints">
-              <span>
-                <MessageCircle size={18} /> Mais contexto
-              </span>
-              <span>
-                <Zap size={18} /> Menos esforço
-              </span>
-              <span>
-                <Clock3 size={18} /> Mais tempo
-              </span>
-            </div>
-          </div>
         ) : chat ? (
           <>
             <header className="conversation-header">

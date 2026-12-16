@@ -1,5 +1,5 @@
-import { mock, USE_MOCK } from "./mock";
-import type { Chat, Message, SessionStatus } from "./types";
+import { mock, USE_MOCK, copilotMock } from "./mock";
+import type { Chat, Message, SessionStatus, CopilotMessage, CopilotAction } from "./types";
 export const API_URL = import.meta.env["VITE_API_URL"] || "";
 export class ApiError extends Error {
   constructor(public status: number) {
@@ -30,6 +30,37 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
 }
 const chatPath = (id: string) => `/api/chats/${encodeURIComponent(id)}`;
 export const api = {
+  copilotMessages: (chatId = "") =>
+    USE_MOCK
+      ? copilotMock.messages(chatId)
+      : request<CopilotMessage[]>(`/api/copilot/messages?chatId=${encodeURIComponent(chatId)}`),
+  copilotSend: (chatId: string, text: string) =>
+    USE_MOCK
+      ? copilotMock.send(chatId, text)
+      : request<CopilotMessage[]>("/api/copilot/messages", {
+          method: "POST",
+          body: JSON.stringify({ ...(chatId ? { chatId } : {}), text }),
+        }),
+  copilotVoice: (chatId: string, file: File) => {
+    if (USE_MOCK) return copilotMock.voice(chatId, file);
+    const body = new FormData();
+    body.append("file", file);
+    if (chatId) body.append("chatId", chatId);
+    return request<CopilotMessage[]>("/api/copilot/voice", { method: "POST", body });
+  },
+  copilotConfirm: (id: string) =>
+    USE_MOCK
+      ? copilotMock.action(id, true)
+      : request<CopilotAction>(`/api/copilot/actions/${encodeURIComponent(id)}/confirm`, {
+          method: "POST",
+        }),
+  copilotCancel: (id: string) =>
+    USE_MOCK
+      ? copilotMock.action(id, false)
+      : request<CopilotAction>(`/api/copilot/actions/${encodeURIComponent(id)}/cancel`, {
+          method: "POST",
+        }),
+
   me: () => (USE_MOCK ? Promise.resolve() : request<void>("/api/auth/me")),
   login: (password: string) =>
     USE_MOCK

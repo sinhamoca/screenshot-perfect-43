@@ -56,4 +56,23 @@ export type SocketEvent =
   | { type: "message.new"; message: Message; chat: Chat }
   | { type: "message.status"; id: string; status: MessageStatus }
   | { type: "chat.update"; chat: Chat }
-  | { type: "session.status"; status: SessionStatus };
+  | { type: "session.status"; status: SessionStatus }
+  | { type: "copilot.action"; action: CopilotAction };
+
+export type CopilotAction = {
+  id: string;
+  title: string;
+  summary: string;
+  status: "awaiting" | "running" | "done" | "failed" | "canceled";
+  result?: string;
+  error?: string;
+};
+export type CopilotMessage = {
+  id: string;
+  role: "user" | "assistant";
+  text: string;
+  audioUrl?: string;
+  transcript?: boolean;
+  actions?: CopilotAction[];
+  timestamp: string;
+};

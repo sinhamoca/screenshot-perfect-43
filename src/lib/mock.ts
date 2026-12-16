@@ -1,4 +1,4 @@
-import type { Chat, Message, Filter } from "./types";
+import type { Chat, Message, Filter, CopilotMessage, CopilotAction } from "./types";
 import room from "../assets/sala.asset.json";
 export const USE_MOCK = import.meta.env["VITE_USE_MOCK"] !== "false";
 const names = [
@@ -270,5 +270,111 @@ export const mock = {
     c.lastMessage = { preview: m.text ?? "", type: "text", fromMe: false, timestamp: m.timestamp };
     saveMock();
     return { type: "message.new" as const, message: m, chat: { ...c } };
+  },
+};
+
+let copilotHistory: Record<string, CopilotMessage[]> | null = null;
+const actionListeners = new Set<(action: CopilotAction) => void>();
+function history() {
+  if (!copilotHistory) {
+    try {
+      copilotHistory = JSON.parse(preference("copilot-history") || "{}");
+    } catch {
+      copilotHistory = {};
+    }
+  }
+  return copilotHistory ?? (copilotHistory = {});
+}
+function persistCopilot() {
+  preference("copilot-history", JSON.stringify(history()));
+}
+function findAction(id: string) {
+  return Object.values(history())
+    .flat()
+    .flatMap((m) => m.actions ?? [])
+    .find((a) => a.id === id);
+}
+export const copilotMock = {
+  subscribe(listener: (action: CopilotAction) => void) {
+    actionListeners.add(listener);
+    return () => {
+      actionListeners.delete(listener);
+    };
+  },
+  async messages(chatId = "") {
+    return structuredClone(history()[chatId] ?? []);
+  },
+  async send(chatId: string, text: string, transcript = false): Promise<CopilotMessage[]> {
+    initializeMock();
+    const name = chats.find((c) => c.id === chatId)?.name || "João";
+    const timestamp = new Date().toISOString();
+    const renewal = /renov/i.test(text);
+    const reply = renewal
+      ? `Preparei uma renovação para **${name}**. Confira o cartão abaixo. **Nada será executado sem sua confirmação.**`
+      : /link|pagamento/i.test(text)
+        ? `Posso preparar um link de pagamento para **${name}**. Na demonstração, nenhum link real é criado. Confira o cartão antes de confirmar.`
+        : chatId
+          ? `Dados fictícios de **${name}**:
+- Vencimento: **10/01**
+- Servidor: **Sigma**
+- Mensalidade: **R$ 30/mês**
+
+Posso preparar uma renovação para você revisar.`
+          : `Estou aqui para ajudar com seus clientes. Abra uma conversa para consultar vencimento, servidor e mensalidade. **Esta é uma resposta de demonstração.**`;
+    const actions: CopilotAction[] =
+      renewal || /link|pagamento/i.test(text)
+        ? [
+            {
+              id: crypto.randomUUID(),
+              title: renewal ? "Renovar por 1 mês" : "Gerar link de pagamento",
+              summary: renewal
+                ? `Renovar ${name} por 1 mês no servidor Sigma — vence 10/01 → 10/02`
+                : `Preparar cobrança de R$ 30 para ${name} — somente demonstração`,
+              status: "awaiting",
+            },
+          ]
+        : [];
+    const pair: CopilotMessage[] = [
+      {
+        id: crypto.randomUUID(),
+        role: "user",
+        text,
+        timestamp,
+        ...(transcript ? { transcript: true } : {}),
+      },
+      {
+        id: crypto.randomUUID(),
+        role: "assistant",
+        text: reply,
+        timestamp,
+        ...(actions.length ? { actions } : {}),
+      },
+    ];
+    history()[chatId] = [...(history()[chatId] ?? []), ...pair];
+    persistCopilot();
+    return structuredClone(pair);
+  },
+  async voice(chatId: string, _file: File) {
+    return this.send(
+      chatId,
+      "Quando ele vence? (transcrição fictícia do áudio de demonstração)",
+      true,
+    );
+  },
+  async action(id: string, confirm: boolean): Promise<CopilotAction> {
+    const action = findAction(id);
+    if (!action) throw new Error("Ação não encontrada.");
+    if (action.status !== "awaiting") return { ...action };
+    action.status = confirm ? "running" : "canceled";
+    persistCopilot();
+    if (confirm)
+      setTimeout(() => {
+        action.status = "done";
+        action.result =
+          "Simulação concluída. Nenhum cliente, cobrança ou servidor real foi alterado.";
+        persistCopilot();
+        actionListeners.forEach((listener) => listener({ ...action }));
+      }, 2000);
+    return { ...action };
   },
 };

@@ -1641,3 +1641,489 @@ p {
     transition: none !important;
   }
 }
+
+/* Contextual Copiloto: a companion, never a navigation destination. */
+.copilot-bubble {
+  position: fixed;
+  z-index: 45;
+  width: 56px;
+  height: 56px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--primary);
+  color: var(--primary-foreground);
+  border: 1px solid color-mix(in oklch, var(--primary-foreground) 22%, transparent);
+  box-shadow: 0 6px 28px color-mix(in oklch, var(--primary) 35%, transparent);
+  touch-action: none;
+  user-select: none;
+  cursor: grab;
+}
+.copilot-bubble:active {
+  cursor: grabbing;
+}
+.bubble-status {
+  position: absolute;
+  width: 8px;
+  height: 8px;
+  bottom: 4px;
+  right: 4px;
+  background: var(--success);
+  border: 2px solid var(--background);
+  border-radius: 50%;
+}
+.copilot-panel {
+  position: fixed;
+  right: 0;
+  top: 0;
+  bottom: 0;
+  width: 400px;
+  z-index: 44;
+  background: var(--background);
+  border-left: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  box-shadow: -10px 0 50px color-mix(in oklch, var(--canvas) 40%, transparent);
+}
+.app-shell:has(.copilot-panel) .workspace {
+  margin-right: 400px;
+}
+.copilot-panel-header {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  padding: 22px 20px 18px;
+  border-bottom: 1px solid var(--border);
+}
+.copilot-title-icon {
+  width: 38px;
+  height: 38px;
+  border-radius: 12px;
+  background: var(--purple-soft);
+  color: var(--primary);
+  display: grid;
+  place-items: center;
+}
+.copilot-panel-header h2 {
+  font-size: 17px;
+  font-weight: 650;
+  letter-spacing: -0.4px;
+}
+.copilot-panel-header p {
+  font-size: 10px;
+  color: var(--muted-foreground);
+  margin-top: 5px;
+}
+.copilot-panel-header > .icon-button {
+  margin-left: auto;
+}
+.copilot-context {
+  margin: 16px 18px 11px;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  border: 1px solid var(--border);
+  background: var(--card);
+  padding: 9px 10px;
+  border-radius: 9px;
+  min-height: 40px;
+  font-size: 10px;
+  flex-shrink: 0;
+}
+.copilot-context > span:first-child {
+  color: var(--muted-foreground);
+}
+.copilot-context strong {
+  font-weight: 550;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.copilot-context button {
+  margin-left: auto;
+  background: var(--purple-soft);
+  color: var(--primary);
+  padding: 5px 8px;
+  border-radius: 5px;
+  font-size: 10px;
+  white-space: nowrap;
+}
+.context-avatar {
+  background: var(--purple-soft);
+  color: var(--primary);
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  font-size: 8px;
+}
+.copilot-context img {
+  border-radius: 50%;
+  object-fit: cover;
+}
+.copilot-demo {
+  font-size: 9px;
+  color: var(--muted-foreground);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 21px 12px;
+  border-bottom: 1px solid var(--border);
+}
+.copilot-demo svg {
+  color: var(--primary);
+}
+.copilot-history {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: 20px 18px;
+  overscroll-behavior: contain;
+}
+.copilot-empty {
+  text-align: center;
+  padding: 32px 10px;
+  display: flex;
+  align-items: center;
+  flex-direction: column;
+  gap: 14px;
+}
+.copilot-empty-icon {
+  display: grid;
+  place-items: center;
+  width: 66px;
+  height: 66px;
+  border-radius: 21px;
+  background: var(--purple-soft);
+  color: var(--primary);
+  margin-bottom: 7px;
+}
+.copilot-empty h3 {
+  font-size: 18px;
+  letter-spacing: -0.5px;
+  font-weight: 550;
+}
+.copilot-empty p {
+  font-size: 12px;
+  line-height: 1.8;
+  color: var(--muted-foreground);
+}
+.copilot-suggestions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  width: 100%;
+  margin-top: 15px;
+}
+.copilot-suggestions button {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 7px;
+  background: var(--card);
+  border: 1px solid var(--border);
+  color: var(--foreground);
+  font-size: 10px;
+  padding: 12px 10px;
+  border-radius: 8px;
+  text-align: left;
+}
+.copilot-suggestions button:hover {
+  background: var(--accent);
+  border-color: var(--primary);
+}
+.copilot-suggestions svg {
+  color: var(--primary);
+}
+.copilot-message {
+  padding: 14px;
+  margin-bottom: 16px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--card);
+}
+.copilot-message.user {
+  margin-left: 28px;
+  background: var(--outgoing);
+  border-color: transparent;
+}
+.copilot-speaker {
+  font-size: 9px;
+  font-weight: 600;
+  color: var(--primary);
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  margin-bottom: 10px;
+}
+.copilot-message.user .copilot-speaker {
+  color: var(--muted-foreground);
+}
+.copilot-markdown {
+  font-size: 12px;
+  line-height: 1.8;
+  overflow-wrap: anywhere;
+}
+.copilot-markdown p {
+  min-height: 8px;
+}
+.copilot-markdown strong {
+  font-weight: 650;
+}
+.markdown-list {
+  display: flex;
+  gap: 9px;
+  margin: 3px 0;
+}
+.markdown-list > span:first-child {
+  color: var(--primary);
+}
+.copilot-response-actions {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  margin-top: 14px;
+  padding-top: 10px;
+  border-top: 1px solid var(--border);
+}
+.copilot-response-actions button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  background: transparent;
+  color: var(--muted-foreground);
+  padding: 5px;
+  border-radius: 5px;
+  font-size: 9px;
+}
+.copilot-response-actions button:hover {
+  color: var(--primary);
+  background: var(--accent);
+}
+.copilot-response-actions .use-conversation {
+  margin-left: auto;
+  color: var(--primary);
+}
+.copilot-action {
+  background: var(--background);
+  border: 1px solid color-mix(in oklch, var(--primary) 30%, var(--border));
+  border-radius: 10px;
+  padding: 14px;
+  margin-top: 14px;
+}
+.action-heading {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  color: var(--primary);
+  margin-bottom: 10px;
+}
+.action-heading h3 {
+  color: var(--foreground);
+  font-size: 12px;
+  font-weight: 600;
+}
+.copilot-action > p {
+  font-size: 11px;
+  line-height: 1.7;
+  color: var(--muted-foreground);
+}
+.action-state {
+  font-size: 9px;
+  display: inline-block;
+  padding: 4px 7px;
+  background: var(--secondary);
+  border-radius: 5px;
+  margin-top: 12px;
+  color: var(--muted-foreground);
+}
+.state-awaiting {
+  color: var(--pending);
+  background: var(--pending-bg);
+}
+.state-done {
+  color: var(--success);
+}
+.state-failed,
+.action-error {
+  color: var(--destructive) !important;
+}
+.copilot-action .action-result,
+.action-error {
+  margin-top: 10px;
+}
+.action-buttons {
+  display: flex;
+  gap: 8px;
+  margin-top: 13px;
+}
+.action-buttons button {
+  flex: 1;
+  font-size: 10px;
+  padding: 9px;
+}
+.copilot-thinking {
+  color: var(--muted-foreground);
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 11px;
+  padding: 5px 10px;
+}
+.spinning,
+.copilot-thinking svg {
+  animation: copilot-spin 1s linear infinite;
+}
+@keyframes copilot-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+.copilot-footer {
+  padding: 12px 16px calc(13px + env(safe-area-inset-bottom));
+  border-top: 1px solid var(--border);
+  background: var(--background);
+  flex-shrink: 0;
+}
+.copilot-footer > p {
+  font-size: 8px;
+  color: var(--muted-foreground);
+  text-align: center;
+  margin-top: 9px;
+}
+.copilot-composer {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  border: 1px solid var(--border);
+  background: var(--card);
+  padding: 5px;
+  border-radius: 11px;
+}
+.copilot-composer textarea {
+  background: transparent;
+  border: 0;
+  color: var(--foreground);
+  resize: none;
+  min-width: 0;
+  flex: 1;
+  font-size: 12px;
+  line-height: 22px;
+  padding: 6px;
+  field-sizing: content;
+  max-height: 95px;
+}
+.copilot-composer .send-button {
+  width: 32px;
+  height: 32px;
+  border-radius: 7px;
+}
+.copilot-composer .icon-button {
+  width: 29px;
+  touch-action: none;
+}
+.copilot-recording {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+}
+.copilot-recording strong {
+  font-size: 12px;
+  margin-right: auto;
+}
+.copilot-loading {
+  font-size: 11px;
+  color: var(--muted-foreground);
+  text-align: center;
+  padding: 15px;
+}
+.sheet-handle {
+  display: none;
+}
+@media (max-width: 1023px) {
+  .nav-button {
+    width: 30%;
+  }
+  .copilot-panel {
+    top: auto;
+    height: 70dvh;
+    width: 100%;
+    border-left: 0;
+    border-top: 1px solid var(--border);
+    border-radius: 22px 22px 0 0;
+    box-shadow: 0 -8px 40px color-mix(in oklch, var(--canvas) 50%, transparent);
+  }
+  .app-shell:has(.copilot-panel) .workspace {
+    margin-right: 0;
+  }
+  .sheet-handle {
+    display: grid;
+    place-items: center;
+    background: transparent;
+    height: 22px;
+    flex-shrink: 0;
+    touch-action: none;
+    width: 100%;
+  }
+  .sheet-handle span {
+    width: 35px;
+    height: 4px;
+    border-radius: 8px;
+    background: var(--border);
+  }
+  .copilot-panel-header {
+    padding: 2px 18px 12px;
+  }
+  .copilot-panel-header h2 {
+    font-size: 16px;
+  }
+  .copilot-title-icon {
+    width: 33px;
+    height: 33px;
+  }
+  .copilot-context {
+    margin: 11px 15px 9px;
+  }
+  .copilot-history {
+    padding: 17px 15px;
+  }
+  .copilot-empty {
+    padding: 12px 9px;
+  }
+  .copilot-empty-icon {
+    width: 50px;
+    height: 50px;
+    border-radius: 16px;
+  }
+  .copilot-empty h3 {
+    font-size: 17px;
+  }
+  .copilot-empty p {
+    font-size: 11px;
+  }
+  .copilot-suggestions {
+    margin-top: 4px;
+  }
+  .copilot-message {
+    font-size: 12px;
+  }
+  .copilot-footer {
+    padding: 9px 12px calc(10px + env(safe-area-inset-bottom));
+  }
+  .copilot-composer textarea {
+    font-size: 14px;
+  }
+  .copilot-context strong {
+    max-width: 48vw;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .spinning,
+  .copilot-thinking svg {
+    animation: none;
+  }
+}

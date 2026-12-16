@@ -1,15 +1,21 @@
 import { API_URL } from "./api";
-import { mock, USE_MOCK } from "./mock";
+import { mock, USE_MOCK, copilotMock } from "./mock";
 import type { SocketEvent } from "./types";
 export function connectSocket(onEvent: (event: SocketEvent) => void, simulation = true) {
   if (USE_MOCK) {
-    if (!simulation) return () => {};
+    const unsubscribe = copilotMock.subscribe((action) =>
+      onEvent({ type: "copilot.action", action }),
+    );
+    if (!simulation) return unsubscribe;
     const timer = setInterval(() => {
       void mock.incoming().then((e) => {
         if (e) onEvent(e);
       });
     }, 20000);
-    return () => clearInterval(timer);
+    return () => {
+      clearInterval(timer);
+      unsubscribe();
+    };
   }
   let socket: WebSocket;
   let stopped = false;
