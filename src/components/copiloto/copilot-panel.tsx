@@ -21,6 +21,8 @@ import { snapBubble, updateCopilotAction } from "@/lib/copilot";
 import type { BubblePosition } from "@/lib/copilot";
 import type { Chat, CopilotMessage, CopilotAction } from "@/lib/types";
 import { toast } from "sonner";
+// WAV vazio (0 amostras): usado só pra destravar o player no toque.
+const SILENT_WAV = "data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQAAAAA=";
 function Markdown({ text }: { text: string }) {
   return (
     <div className="copilot-markdown">
@@ -80,6 +82,7 @@ export function CopilotPanel({
   const recordTime = useRef(0);
   const bottom = useRef<HTMLDivElement>(null);
   const audio = useRef<HTMLAudioElement | null>(null);
+  const playRef = useRef<(m: CopilotMessage) => void>(() => {});
   const sheetStart = useRef(0);
   const {
     data: messages = [],
@@ -159,6 +162,9 @@ export function CopilotPanel({
         ...(old ?? []),
         ...result.filter((m) => !old?.some((x) => x.id === m.id)),
       ]);
+      // Perguntou falando → ouve a resposta sem precisar tocar em nada.
+      const reply = file ? result.find((m) => m.role === "assistant" && m.audioUrl) : undefined;
+      if (reply) playRef.current(reply);
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "Não foi possível consultar o Copiloto.");
       if (!file) setText(value);
@@ -254,6 +260,15 @@ export function CopilotPanel({
       });
     }
   };
+  // iPhone só deixa tocar áudio que nasceu de um toque: destrava o MESMO player ao apertar o microfone,
+  // pra resposta falada poder tocar sozinha depois.
+  const unlockAudio = () => {
+    const player = audio.current ?? (audio.current = new Audio());
+    player.pause();
+    setSpeaking(null);
+    player.src = SILENT_WAV;
+    void player.play().catch(() => {});
+  };
   const play = (m: CopilotMessage) => {
     if (!m.audioUrl) return;
     if (speaking === m.id) {
@@ -263,14 +278,15 @@ export function CopilotPanel({
     }
     audio.current?.pause();
     setSpeaking(null);
-    const player = new Audio(m.audioUrl);
-    audio.current = player;
+    const player = audio.current ?? (audio.current = new Audio());
+    player.src = m.audioUrl;
     player.onended = () => setSpeaking(null);
     void player
       .play()
       .then(() => setSpeaking(m.id))
       .catch(() => toast.error("Não foi possível reproduzir a resposta."));
   };
+  playRef.current = play;
   const bubbleDown = (e: React.PointerEvent<HTMLButtonElement>) => {
     if (e.button !== 0 || busy) return;
     held.current = true;
@@ -283,6 +299,7 @@ export function CopilotPanel({
       dragged: false,
     };
     e.currentTarget.setPointerCapture(e.pointerId);
+    unlockAudio();
     hold.current = setTimeout(() => void startVoice(), 500);
   };
   const bubbleUp = () => {
@@ -588,6 +605,7 @@ export function CopilotPanel({
                     held.current = true;
                     longPressed.current = true;
                     e.currentTarget.setPointerCapture(e.pointerId);
+                    unlockAudio();
                     void startVoice();
                   }}
                   onPointerUp={() => stopVoice()}
