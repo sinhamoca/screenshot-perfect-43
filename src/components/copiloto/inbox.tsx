@@ -255,6 +255,10 @@ export function Inbox() {
   const recorder = useRef<MediaRecorder | null>(null);
   const recordingStart = useRef(0);
   const cancelled = useRef(false);
+  // Toque rápido = gravação "travada" (termina no botão Enviar); segurar = solta e envia.
+  const pressStart = useRef(0);
+  const pointerDown = useRef(false);
+  const locked = useRef(false);
   const stickerHold = useRef<number | null>(null);
   const gesture = useRef(0);
   const end = useRef<HTMLDivElement>(null);
@@ -499,27 +503,50 @@ export function Inbox() {
     }
   };
   const startRecording = async (e: React.PointerEvent<HTMLButtonElement>) => {
+    if (recording) return;
     gesture.current = e.clientX;
     cancelled.current = false;
+    locked.current = false;
+    pressStart.current = Date.now();
+    pointerDown.current = true;
+    window.addEventListener(
+      "pointerup",
+      () => {
+        pointerDown.current = false;
+      },
+      { once: true },
+    );
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
       const r = new MediaRecorder(stream);
       recorder.current = r;
-      const chunks: BlobPart[] = [];
-      r.ondataavailable = (e) => chunks.push(e.data);
+      const chunks: Blob[] = [];
+      r.ondataavailable = (e) => {
+        if (e.data.size) chunks.push(e.data);
+      };
       r.onstop = () => {
         stream.getTracks().forEach((t) => t.stop());
         setRecording(false);
-        if (!cancelled.current) {
-          const file = new File(chunks, "audio.webm", { type: r.mimeType });
-          void send(file, "audio");
-        } else toast.info("Gravação cancelada.");
+        if (cancelled.current) {
+          toast.info("Gravação cancelada.");
+          return;
+        }
+        const size = chunks.reduce((n, c) => n + c.size, 0);
+        if (Date.now() - recordingStart.current < 1000 || size < 1000) {
+          toast.info("Áudio muito curto. Toque no microfone ou segure para gravar.");
+          return;
+        }
+        const file = new File(chunks, "audio.webm", { type: r.mimeType });
+        void send(file, "audio");
       };
       recordingStart.current = Date.now();
+      // Se o dedo/mouse já soltou enquanto pedia o microfone, fica gravando até Enviar.
+      if (!pointerDown.current) locked.current = true;
       setSeconds(0);
       setRecording(true);
-      r.start();
+      r.start(250);
     } catch {
+      pointerDown.current = false;
       toast.error("Permita o microfone para gravar um áudio.");
     }
   };
@@ -527,11 +554,20 @@ export function Inbox() {
     cancelled.current = cancel;
     if (recorder.current?.state === "recording") recorder.current.stop();
   };
+  // Soltar o botão: toque rápido trava a gravação; depois de segurar, envia.
+  const releaseRecording = () => {
+    if (locked.current) return;
+    if (Date.now() - pressStart.current < 400) {
+      locked.current = true;
+      return;
+    }
+    stopRecording();
+  };
   useEffect(() => {
     if (!recording) return;
-    const release = () => stopRecording();
+    const release = () => releaseRecording();
     const move = (e: PointerEvent) => {
-      if (gesture.current - e.clientX > 80) stopRecording(true);
+      if (!locked.current && gesture.current - e.clientX > 80) stopRecording(true);
     };
     window.addEventListener("pointerup", release);
     window.addEventListener("pointermove", move);
@@ -1352,14 +1388,9 @@ export function Inbox() {
                   <button
                     className="icon-button microphone"
                     aria-label="Segure para gravar áudio"
+                    style={{ touchAction: "none" }}
                     onPointerDown={startRecording}
-                    onPointerMove={(e) => {
-                      if (recording && gesture.current - e.clientX > 80) stopRecording(true);
-                    }}
-                    onPointerUp={() => {
-                      if (recording) stopRecording();
-                    }}
-                    onPointerCancel={() => stopRecording(true)}
+                    onContextMenu={(e) => e.preventDefault()}
                   >
                     <Mic size={22} />
                   </button>
