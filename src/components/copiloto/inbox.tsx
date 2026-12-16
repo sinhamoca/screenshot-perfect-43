@@ -71,7 +71,6 @@ const filters: { id: Filter; name: string }[] = [
   { id: "unread", name: "Não lidas" },
   { id: "pinned", name: "Fixadas" },
   { id: "pending", name: "Pendentes" },
-  { id: "groups", name: "Grupos" },
 ];
 function Brand({ small = false }: { small?: boolean }) {
   return (
