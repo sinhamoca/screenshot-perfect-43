@@ -77,3 +77,21 @@ export type CopilotMessage = {
   actions?: CopilotAction[];
   timestamp: string;
 };
+
+export interface GoogleStatus {
+  configured: boolean;
+  connected: boolean;
+  email: string | null;
+}
+export interface ChatContact {
+  phone: string;
+  suggestedName: string;
+  google: GoogleStatus & { saved?: boolean; savedName?: string | null; error?: string };
+}
+export interface UnsavedContact {
+  chatId: string;
+  phone: string;
+  pushName: string;
+  whatsappName: string;
+  lastTs: string;
+}

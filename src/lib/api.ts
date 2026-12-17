@@ -1,5 +1,15 @@
 import { mock, USE_MOCK, copilotMock } from "./mock";
-import type { Chat, Message, SessionStatus, CopilotMessage, CopilotAction, Sticker } from "./types";
+import type {
+  Chat,
+  Message,
+  SessionStatus,
+  CopilotMessage,
+  CopilotAction,
+  Sticker,
+  GoogleStatus,
+  ChatContact,
+  UnsavedContact,
+} from "./types";
 export const API_URL = import.meta.env["VITE_API_URL"] || "";
 export class ApiError extends Error {
   constructor(public status: number) {
@@ -60,6 +70,34 @@ export const api = {
       : request<CopilotAction>(`/api/copilot/actions/${encodeURIComponent(id)}/cancel`, {
           method: "POST",
         }),
+
+  googleStatus: () =>
+    USE_MOCK
+      ? Promise.resolve<GoogleStatus>({ configured: false, connected: false, email: null })
+      : request<GoogleStatus>("/api/google/status"),
+  googleConnectUrl: `${API_URL}/api/google/connect`,
+  googleDisconnect: () =>
+    request<GoogleStatus>("/api/google/disconnect", { method: "POST" }),
+  chatContact: (id: string) =>
+    USE_MOCK
+      ? Promise.resolve<ChatContact>({
+          phone: "",
+          suggestedName: "",
+          google: { configured: false, connected: false, email: null },
+        })
+      : request<ChatContact>(`${chatPath(id)}/contact`),
+  saveContact: async (id: string, name: string) => {
+    const response = await fetch(`${API_URL}${chatPath(id)}/contact`, {
+      method: "POST",
+      credentials: "include",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ name }),
+    });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(data.error || "Não foi possível salvar o contato.");
+    return data as { created: boolean; existing?: boolean; name: string; chat?: Chat };
+  },
+  unsavedContacts: () => request<UnsavedContact[]>("/api/contacts/unsaved?limit=150"),
 
   me: () => (USE_MOCK ? Promise.resolve() : request<void>("/api/auth/me")),
   login: (password: string) =>

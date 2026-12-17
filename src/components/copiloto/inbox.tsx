@@ -48,6 +48,7 @@ import { api } from "@/lib/api";
 import { USE_MOCK, preference, selectChats } from "@/lib/mock";
 import { CopilotPanel } from "./copilot-panel";
 import { StickerPicker } from "./sticker-picker";
+import { GoogleSettingsCard, SaveContactBox, useGoogleReturnToast } from "./google-contacts";
 import { updateCopilotAction } from "@/lib/copilot";
 import type { CopilotMessage } from "@/lib/types";
 import { connectSocket } from "@/lib/socket";
@@ -219,6 +220,7 @@ function AudioPlayer({ message }: { message: Message }) {
 }
 export function Inbox() {
   const qc = useQueryClient();
+  useGoogleReturnToast();
   const { tab = "conversations", filter = "all", q = "", chat: chatParam } = route.useSearch();
   const navigate = route.useNavigate();
   const [activeId, setActiveId] = useState<string | undefined>(chatParam);
@@ -917,6 +919,7 @@ export function Inbox() {
                 Desconectar
               </button>
             </div>
+            <GoogleSettingsCard />
             <div className="settings-card">
               <h2>Aparência e notificações</h2>
               <div className="setting-row">
@@ -1442,6 +1445,7 @@ export function Inbox() {
                 <Copy size={16} />
                 Copiar número
               </button>
+              {!chat.isGroup && <SaveContactBox chatId={chat.id} />}
               <div className="customer-info">
                 <h3>Informações do cliente</h3>
                 <div />
